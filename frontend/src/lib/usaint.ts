@@ -98,7 +98,7 @@ export async function authenticateUsaint(
     const message = error instanceof Error ? error.message : "Network error";
     return {
       success: false,
-      errorCode: "SERVER_ERROR",
+      errorCode: "USAINT_UNAVAILABLE",
       error: message || "Lỗi kết nối tới máy chủ SSO Soongsil u-SAINT.",
     };
   }

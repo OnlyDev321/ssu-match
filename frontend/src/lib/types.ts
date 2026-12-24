@@ -91,7 +91,14 @@ export interface ProfileCardProps {
  */
 export interface AuthLoginResult {
   success: boolean;         // Đăng nhập thành công hay thất bại
-  errorCode?: "MISSING_FIELDS" | "INVALID_CREDENTIALS" | "SERVER_ERROR" | "NETWORK_ERROR" | string; // Mã lỗi phân loại cho i18n
+  errorCode?:
+    | "MISSING_FIELDS"
+    | "INVALID_CREDENTIALS"
+    | "USAINT_UNAVAILABLE"
+    | "BACKEND_UNAVAILABLE"
+    | "SERVER_ERROR"
+    | "NETWORK_ERROR"
+    | string; // Mã lỗi phân loại cho i18n
   error?: string;           // Thông báo lỗi chi tiết khi thất bại
 }
 

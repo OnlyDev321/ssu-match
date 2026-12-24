@@ -26,6 +26,10 @@ export default function LoginModal() {
         return t.loginModal.errorMissing;
       case "INVALID_CREDENTIALS":
         return t.loginModal.errorInvalidCredentials;
+      case "USAINT_UNAVAILABLE":
+        return t.loginModal.errorUsaint;
+      case "BACKEND_UNAVAILABLE":
+        return t.loginModal.errorBackend;
       case "SERVER_ERROR":
         return t.loginModal.errorServer;
       case "NETWORK_ERROR":

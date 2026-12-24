@@ -7,8 +7,9 @@ import { getPublicStatistics } from "@/services/statisticsService";
 import { useLanguageStore } from "@/stores/languageStore";
 import type { PublicStatistics as PublicStatisticsData } from "@/lib/types";
 
-const REFRESH_INTERVAL = 60_000;
-const REQUEST_TIMEOUT = 8_000;
+const REQUEST_TIMEOUT = 12_000;
+const RETRY_DELAY = 60_000;
+const MAX_AUTO_RETRIES = 2;
 
 export default function PublicStatistics() {
   const { t, language } = useLanguageStore();
@@ -18,17 +19,38 @@ export default function PublicStatistics() {
   useEffect(() => {
     let disposed = false;
     let activeRequest: AbortController | null = null;
+    let retryTimer: number | undefined;
+    let loaded = false;
+    let failedAttempts = 0;
+
+    const clearRetry = () => {
+      if (retryTimer !== undefined) {
+        window.clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
+    };
 
     const refresh = async () => {
-      if (document.visibilityState === "hidden" || activeRequest) return;
+      if (document.visibilityState === "hidden" || activeRequest || loaded) return;
+      clearRetry();
       const controller = new AbortController();
       activeRequest = controller;
       const timeout = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
       try {
         const result = await getPublicStatistics(controller.signal);
-        if (!disposed) setData(result);
+        if (!disposed) {
+          loaded = true;
+          failedAttempts = 0;
+          setData(result);
+        }
       } catch {
-        if (!disposed) setData(null);
+        if (!disposed) {
+          setData(null);
+          failedAttempts += 1;
+          if (failedAttempts <= MAX_AUTO_RETRIES) {
+            retryTimer = window.setTimeout(() => void refresh(), RETRY_DELAY);
+          }
+        }
       } finally {
         window.clearTimeout(timeout);
         activeRequest = null;
@@ -37,15 +59,17 @@ export default function PublicStatistics() {
     };
 
     void refresh();
-    const interval = window.setInterval(() => void refresh(), REFRESH_INTERVAL);
     const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
+      if (document.visibilityState === "visible" && !loaded) {
+        failedAttempts = 0;
+        void refresh();
+      }
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       disposed = true;
+      clearRetry();
       activeRequest?.abort();
-      window.clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);

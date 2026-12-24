@@ -17,7 +17,7 @@ public class HealthController {
         return ResponseEntity.ok(Map.of(
             "status", "UP",
             "service", "SSUMatch Backend API",
-            "database", "PostgreSQL (Neon Connected)",
+            "database", "PostgreSQL (Neon)",
             "timestamp", LocalDateTime.now().toString()
         ));
     }

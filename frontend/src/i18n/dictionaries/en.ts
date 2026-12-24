@@ -199,8 +199,12 @@ export const en = {
       "Your password is used strictly for in-flight verification with Soongsil University's portal and is never stored in SSUMatch databases.",
     errorMissing: "Please enter both student ID and password.",
     errorInvalidCredentials: "Invalid student ID or u-SAINT password.",
-    errorServer:
+    errorUsaint:
       "Failed to connect to the u-SAINT portal server. Please try again.",
+    errorBackend:
+      "u-SAINT verification succeeded, but the SSUMatch server is temporarily unavailable. Please try again later.",
+    errorServer:
+      "An unexpected server error occurred. Please try again.",
     errorNetwork:
       "Network communication error. Please check your internet connection.",
   },

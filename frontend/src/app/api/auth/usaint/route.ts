@@ -15,10 +15,20 @@ const MESSAGES = {
     en: "Invalid student ID or u-SAINT password.",
     vi: "Sai mã số sinh viên hoặc mật khẩu u-SAINT.",
   },
-  SERVER_ERROR: {
+  USAINT_UNAVAILABLE: {
     ko: "u-SAINT 포털 서버와 통신 중 오류가 발생했습니다.",
     en: "Failed to connect to the u-SAINT portal server.",
-    vi: "Đã xảy ra lỗi máy chủ trong quá trình xác thực u-SAINT.",
+    vi: "Không thể kết nối tới cổng u-SAINT.",
+  },
+  BACKEND_UNAVAILABLE: {
+    ko: "u-SAINT 인증은 완료되었으나 SSUMatch 서버에 일시적으로 연결할 수 없습니다.",
+    en: "u-SAINT verification succeeded, but the SSUMatch server is temporarily unavailable.",
+    vi: "Đã xác thực u-SAINT nhưng máy chủ SSUMatch tạm thời không khả dụng.",
+  },
+  SERVER_ERROR: {
+    ko: "예기치 않은 서버 오류가 발생했습니다. 다시 시도해주세요.",
+    en: "An unexpected server error occurred. Please try again.",
+    vi: "Đã xảy ra lỗi máy chủ ngoài dự kiến. Vui lòng thử lại.",
   },
   SUCCESS: {
     ko: "u-SAINT 포털 인증에 성공했습니다.",
@@ -79,6 +89,8 @@ export async function POST(req: NextRequest) {
       const message = MESSAGES[code]
         ? MESSAGES[code][lang]
         : MESSAGES.INVALID_CREDENTIALS[lang];
+      const status =
+        code === "USAINT_UNAVAILABLE" || code === "SERVER_ERROR" ? 502 : 401;
 
       return NextResponse.json(
         {
@@ -86,7 +98,7 @@ export async function POST(req: NextRequest) {
           errorCode: code,
           error: message,
         },
-        { status: 401 },
+        { status },
       );
     }
 
@@ -122,7 +134,7 @@ export async function POST(req: NextRequest) {
     // Không tạo hồ sơ học vụ giả khi SAP không trả về dữ liệu xác thực.
     if (!profile) {
       return NextResponse.json(
-        { success: false, errorCode: "SERVER_ERROR", error: MESSAGES.SERVER_ERROR[lang] },
+        { success: false, errorCode: "USAINT_UNAVAILABLE", error: MESSAGES.USAINT_UNAVAILABLE[lang] },
         { status: 502 },
       );
     }
@@ -136,6 +148,7 @@ export async function POST(req: NextRequest) {
       const springBootRes = await fetch(`${backendUrl}/api/auth/sso/usaint`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(20_000),
         body: JSON.stringify({
           studentId: profile.studentId,
           name: profile.name,
@@ -153,14 +166,24 @@ export async function POST(req: NextRequest) {
         backendToken = springBootData.token;
         backendUserId = springBootData.user?.id ?? null;
       } else {
-        return NextResponse.json({ success: false, errorCode: "SERVER_ERROR", error: MESSAGES.SERVER_ERROR[lang] }, { status: 502 });
+        console.error(
+          "Spring Boot /api/auth/sso/usaint trả về lỗi:",
+          springBootRes.status,
+        );
+        return NextResponse.json(
+          { success: false, errorCode: "BACKEND_UNAVAILABLE", error: MESSAGES.BACKEND_UNAVAILABLE[lang] },
+          { status: 503 },
+        );
       }
     } catch (backendError) {
       console.warn(
-        "Không kết nối được Spring Boot (server chưa bật hoặc lỗi mạng):",
+        "Không kết nối được Spring Boot (server chưa bật, timeout hoặc lỗi mạng):",
         backendError,
       );
-      return NextResponse.json({ success: false, errorCode: "SERVER_ERROR", error: MESSAGES.SERVER_ERROR[lang] }, { status: 502 });
+      return NextResponse.json(
+        { success: false, errorCode: "BACKEND_UNAVAILABLE", error: MESSAGES.BACKEND_UNAVAILABLE[lang] },
+        { status: 503 },
+      );
     }
 
     let timetableSessionId: string | null = null;

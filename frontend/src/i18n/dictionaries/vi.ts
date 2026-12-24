@@ -206,8 +206,12 @@ export const vi: TranslationDict = {
       "Mật khẩu của bạn chỉ dùng để xác thực tức thời với cổng trường và tuyệt đối không bao giờ được lưu trong cơ sở dữ liệu SSUMatch.",
     errorMissing: "Vui lòng nhập đầy đủ mã sinh viên và mật khẩu.",
     errorInvalidCredentials: "Sai mã số sinh viên hoặc mật khẩu u-SAINT.",
+    errorUsaint:
+      "Không thể kết nối tới cổng u-SAINT. Vui lòng thử lại sau.",
+    errorBackend:
+      "Đã xác thực u-SAINT nhưng máy chủ SSUMatch tạm thời không khả dụng. Vui lòng thử lại sau.",
     errorServer:
-      "Đã xảy ra lỗi khi kết nối tới máy chủ u-SAINT. Vui lòng thử lại sau.",
+      "Đã xảy ra lỗi máy chủ ngoài dự kiến. Vui lòng thử lại sau.",
     errorNetwork:
       "Lỗi kết nối mạng. Vui lòng kiểm tra lại đường truyền internet.",
   },

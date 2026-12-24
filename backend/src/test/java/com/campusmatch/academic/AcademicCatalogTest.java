@@ -41,6 +41,64 @@ class AcademicCatalogTest {
         verify(repository).saveAndFlush(argThat(row -> mapper.readValue(row.getPayload(), AcademicCatalog.class)
             .colleges().get(0).departments().contains("컴퓨터학부")));
     }
+    @Test void getCachesCatalogInMemoryWithoutRepeatedDatabaseQueries() throws Exception {
+        var repository = mock(AcademicCatalogRepository.class);
+        var source = mock(SsuAcademicSource.class);
+        var mapper = JsonMapper.builder().build();
+        var stored = new AcademicCatalog(1, java.time.Instant.now(), SsuAcademicSource.SOURCE,
+            List.of(new AcademicCatalog.College("IT대학", SsuAcademicSource.SOURCE, List.of("컴퓨터학부"))));
+        var row = new AcademicCatalogSnapshot();
+        row.setPayload(mapper.writeValueAsString(stored));
+        when(repository.findById(1L)).thenReturn(java.util.Optional.of(row));
+
+        var service = new AcademicCatalogService(repository, source, mapper);
+        assertEquals(stored, service.get());
+        assertEquals(stored, service.get());
+        verify(repository, times(1)).findById(1L);
+        verifyNoMoreInteractions(repository);
+    }
+    @Test void initializeSkipsDatabaseOnSubsequentRunsOnceCached() throws Exception {
+        var repository = mock(AcademicCatalogRepository.class);
+        var source = mock(SsuAcademicSource.class);
+        var mapper = JsonMapper.builder().build();
+        var stored = new AcademicCatalog(1, java.time.Instant.now(), SsuAcademicSource.SOURCE,
+            List.of(new AcademicCatalog.College("IT대학", SsuAcademicSource.SOURCE, List.of("소프트웨어학부"))));
+        var row = new AcademicCatalogSnapshot();
+        row.setPayload(mapper.writeValueAsString(stored));
+        when(repository.findById(1L)).thenReturn(java.util.Optional.of(row));
+
+        var service = new AcademicCatalogService(repository, source, mapper);
+        service.initialize();
+        service.initialize();
+        verify(repository, times(1)).findById(1L);
+        verifyNoMoreInteractions(repository);
+        verifyNoInteractions(source);
+    }
+    @Test void unchangedSyncSkipsDatabaseWriteAndChangedSyncUpdatesCache() throws Exception {
+        var repository = mock(AcademicCatalogRepository.class);
+        var source = mock(SsuAcademicSource.class);
+        var mapper = JsonMapper.builder().build();
+        var initial = new AcademicCatalog(1, java.time.Instant.now().minusSeconds(60), SsuAcademicSource.SOURCE,
+            List.of(new AcademicCatalog.College("IT대학", SsuAcademicSource.SOURCE, List.of("컴퓨터학부"))));
+        var unchanged = new AcademicCatalog(1, java.time.Instant.now(), SsuAcademicSource.SOURCE,
+            List.of(new AcademicCatalog.College("IT대학", SsuAcademicSource.SOURCE, List.of("컴퓨터학부"))));
+        var updated = new AcademicCatalog(1, java.time.Instant.now().plusSeconds(60), SsuAcademicSource.SOURCE,
+            List.of(new AcademicCatalog.College("IT대학", SsuAcademicSource.SOURCE, List.of("컴퓨터학부", "AI융합학부"))));
+
+        var service = new AcademicCatalogService(repository, source, mapper);
+        when(source.fetch()).thenReturn(initial, unchanged, updated);
+
+        service.synchronize();
+        verify(repository, times(1)).saveAndFlush(any());
+
+        service.synchronize();
+        verify(repository, times(1)).saveAndFlush(any());
+
+        service.synchronize();
+        verify(repository, times(2)).saveAndFlush(any());
+        assertEquals(updated, service.get());
+        verifyNoMoreInteractions(repository);
+    }
     @Test void bundledSnapshotContainsNoIntroLinksOrGeneralEducationCourses() throws Exception {
         try (var input = getClass().getResourceAsStream("/academic/ssu-catalog.json")) {
             var catalog = JsonMapper.builder().build().readValue(input, AcademicCatalog.class);
