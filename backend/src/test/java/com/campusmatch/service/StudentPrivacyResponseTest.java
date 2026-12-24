@@ -52,7 +52,7 @@ class StudentPrivacyResponseTest {
             group.setId(10L);
             return group;
         });
-        when(members.findByGroupId(10L)).thenReturn(List.of());
+        when(members.findDetailMembersByGroupId(10L)).thenReturn(List.of());
         var request = CreateGroupRequest.builder().title("Study group").description("A study group")
                 .maxMembers(4).contactEmail("leader@example.com").contactPhone("+82 10 1234 5678")
                 .meetingFormat("Hybrid").tags(List.of("React", "Spring Boot")).build();
@@ -62,7 +62,7 @@ class StudentPrivacyResponseTest {
         assertEquals("+82 10 1234 5678", response.getContactPhone());
         assertEquals("Hybrid", response.getMeetingFormat());
         assertEquals(List.of("React", "Spring Boot"), response.getTags());
-        assertEquals("****0020", response.getLeader().getStudentId());
+        assertEquals("******20", response.getLeader().getStudentId());
         assertNull(response.getLeader().getEmail());
     }
 
@@ -82,26 +82,26 @@ class StudentPrivacyResponseTest {
         var group = StudyGroup.builder().id(10L).leader(leader)
                 .contactEmail("leader@example.com").contactPhone("+82 10 1234 5678")
                 .meetingFormat("Online").tags(List.of("Figma")).build();
-        when(groups.findById(10L)).thenReturn(Optional.of(group));
-        when(members.findByGroupId(10L)).thenReturn(List.of(
+        when(groups.findByIdWithLeader(10L)).thenReturn(Optional.of(group));
+        when(members.findDetailMembersByGroupId(10L)).thenReturn(List.of(
                 new GroupMember(group, leader, GroupRole.LEADER), new GroupMember(group, member, GroupRole.MEMBER)));
 
         var publicResponse = service.getGroupDetail(10L);
-        assertEquals("****0020", publicResponse.getLeader().getStudentId());
+        assertEquals("******20", publicResponse.getLeader().getStudentId());
         assertNull(publicResponse.getLeader().getEmail());
         assertEquals("leader@example.com", publicResponse.getContactEmail());
         assertEquals("+82 10 1234 5678", publicResponse.getContactPhone());
         assertEquals("Online", publicResponse.getMeetingFormat());
         assertEquals(List.of("Figma"), publicResponse.getTags());
-        assertEquals(List.of("****0020", "****0021"), publicResponse.getMembers().stream().map(m -> m.getStudentId()).toList());
+        assertEquals(List.of("******20", "******21"), publicResponse.getMembers().stream().map(m -> m.getStudentId()).toList());
 
         SecurityContextHolder.getContext().setAuthentication(
                 UsernamePasswordAuthenticationToken.authenticated("20260020", null, AuthorityUtils.NO_AUTHORITIES));
         var ownerResponse = service.getGroupDetail(10L);
-        assertEquals("****0020", ownerResponse.getLeader().getStudentId());
+        assertEquals("******20", ownerResponse.getLeader().getStudentId());
         assertNull(ownerResponse.getLeader().getEmail());
-        assertEquals("****0020", ownerResponse.getMembers().get(0).getStudentId());
-        assertEquals("****0021", ownerResponse.getMembers().get(1).getStudentId());
+        assertEquals("******20", ownerResponse.getMembers().get(0).getStudentId());
+        assertEquals("******21", ownerResponse.getMembers().get(1).getStudentId());
         assertEquals("20260021", member.getStudentId()); // Không sửa dữ liệu entity.
     }
 
@@ -122,7 +122,7 @@ class StudentPrivacyResponseTest {
                 UsernamePasswordAuthenticationToken.authenticated("20260020", null, AuthorityUtils.NO_AUTHORITIES));
 
         var response = service.getGroupApplications(10L, "20260020").get(0);
-        assertEquals("****0021", response.getApplicant().getStudentId());
+        assertEquals("******21", response.getApplicant().getStudentId());
         assertNull(response.getApplicant().getEmail());
     }
 }
